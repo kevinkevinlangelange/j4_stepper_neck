@@ -107,21 +107,7 @@ Quad bus buffer, non-inverting, DIP-14. The AHCT family has TTL input thresholds
 - **100nF decoupling cap** across VCC/GND of each chip, close to the pins
 - All four buffers on every chip are used, so there are no spare inputs to tie off
 
-### Chip pin diagram
-
-```
-        SN74AHCT125N (DIP-14, top view, notch at the top)
-
-                        +---U---+
-      1/OE (to GND) -- 1|       |14 -- VCC (5V)
-      1A  (STEP in) -- 2|       |13 -- 4/OE (to GND)
-      1Y  (PUL+)    -- 3|       |12 -- 4A  (DIR in)
-      2/OE (to GND) -- 4|       |11 -- 4Y  (DIR+)
-      2A  (STEP in) -- 5|       |10 -- 3/OE (to GND)
-      2Y  (PUL+)    -- 6|       | 9 -- 3A  (DIR in)
-      GND           -- 7|       | 8 -- 3Y  (DIR+)
-                        +-------+
-```
+Every pin of every chip is drawn out in [SN74AHCT125N pin diagrams](#sn74ahct125n-pin-diagrams) below.
 
 ### Buffer assignments
 
@@ -204,28 +190,61 @@ USB-C connector at the bottom. The two header rails read top-to-bottom as shown.
          ground -- GND|   |              |   | 13    UART1 TX -> TTGO 22
                           +---[ USB-C ]--+
 
-        SN74AHCT125N x3, one per driver (DIP-14, top view, notch at the top)
-
-                        +---U---+
-      1/OE (to GND) -- 1|       |14 -- VCC (5V)
-      1A  (STEP in) -- 2|       |13 -- 4/OE (to GND)
-      1Y  (PUL+)    -- 3|       |12 -- 4A  (DIR in)
-      2/OE (to GND) -- 4|       |11 -- 4Y  (DIR+)
-      2A  (STEP in) -- 5|       |10 -- 3/OE (to GND)
-      2Y  (PUL+)    -- 6|       | 9 -- 3A  (DIR in)
-      GND           -- 7|       | 8 -- 3Y  (DIR+)
-                        +-------+
-
-   Each chip: pins 2+5 tied <- STEP, pins 3+6 tied -> PUL+ ;
-              pins 9+12 tied <- DIR, pins 8+11 tied -> DIR+
-   U1 neck-left:  STEP 26, DIR 25    U2 neck-right: STEP 33, DIR 32
-   U3 neck-pivot: STEP 27, DIR 14
    GPIO 21 is NOT present on this board, which is why the downstream TX is on 22.
-   Neck STEP/DIR pins pass through the 74AHCT125 buffers (3.3V -> 5V) into the
-   DM556TE PUL+/DIR+ inputs (PUL-/DIR- to GND). 100nF across each chip's VCC/GND;
-   all /OE pins to GND.
+   Neck STEP/DIR pins go through the three SN74AHCT125N chips (3.3V -> 5V) to the
+   DM556TE drivers: see the SN74AHCT125N pin diagrams for every wire.
    Limits: one NC switch per endpoint. MIN ends (34/36/39) need external 10k
    pull-ups to 3.3V; MAX ends (18/19/23) use the internal pull-ups.
+```
+
+## SN74AHCT125N pin diagrams
+
+All three chips, DIP-14, top view, notch at the top. Every pin is labelled with where its wire goes.
+
+```
+                                   U1: neck-left
+
+                                   +----U----+
+                         to GND -- | 1    14 | -- to 5V
+   to pin 26 of j4_stepper_neck -- | 2    13 | -- to GND
+   to PUL+ of neck-left DM556TE -- | 3    12 | -- to pin 25 of j4_stepper_neck
+                         to GND -- | 4    11 | -- to DIR+ of neck-left DM556TE
+   to pin 26 of j4_stepper_neck -- | 5    10 | -- to GND
+   to PUL+ of neck-left DM556TE -- | 6     9 | -- to pin 25 of j4_stepper_neck
+                         to GND -- | 7     8 | -- to DIR+ of neck-left DM556TE
+                                   +---------+
+
+
+                                   U2: neck-right
+
+                                   +----U----+
+                         to GND -- | 1    14 | -- to 5V
+   to pin 33 of j4_stepper_neck -- | 2    13 | -- to GND
+  to PUL+ of neck-right DM556TE -- | 3    12 | -- to pin 32 of j4_stepper_neck
+                         to GND -- | 4    11 | -- to DIR+ of neck-right DM556TE
+   to pin 33 of j4_stepper_neck -- | 5    10 | -- to GND
+  to PUL+ of neck-right DM556TE -- | 6     9 | -- to pin 32 of j4_stepper_neck
+                         to GND -- | 7     8 | -- to DIR+ of neck-right DM556TE
+                                   +---------+
+
+
+                                   U3: neck-pivot
+
+                                   +----U----+
+                         to GND -- | 1    14 | -- to 5V
+   to pin 27 of j4_stepper_neck -- | 2    13 | -- to GND
+  to PUL+ of neck-pivot DM556TE -- | 3    12 | -- to pin 14 of j4_stepper_neck
+                         to GND -- | 4    11 | -- to DIR+ of neck-pivot DM556TE
+   to pin 27 of j4_stepper_neck -- | 5    10 | -- to GND
+  to PUL+ of neck-pivot DM556TE -- | 6     9 | -- to pin 14 of j4_stepper_neck
+                         to GND -- | 7     8 | -- to DIR+ of neck-pivot DM556TE
+                                   +---------+
+
+
+Two pins with the same label are tied together on purpose (two buffers share the load).
+"pin X of j4_stepper_neck" is the GPIO number printed on the ESP32 board.
+Each chip: 100nF cap between pin 14 and pin 7. Each DM556TE: PUL- and DIR- to GND.
+All grounds common.
 ```
 
 ## Motion settings
