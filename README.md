@@ -106,6 +106,8 @@ Quad bus buffer, non-inverting, DIP-14. The AHCT family has TTL input thresholds
 - **Every `/OE` pin (1, 4, 10, 13)** -> GND, so all outputs are permanently enabled
 - **100nF decoupling cap** across VCC/GND of each chip, close to the pins
 - All four buffers on every chip are used, so there are no spare inputs to tie off
+- **10k pull-down on every input pair** (pins 2 + 5 to GND, and pins 9 + 12 to GND), six resistors in all. From power-on until the firmware makes the STEP/DIR GPIOs outputs (boot, reset, flashing) those pins float, and a floating CMOS input can drift or oscillate: the DM556TE counts any edge on PUL+ as a step, so the neck could twitch. The pull-down holds each input low until the ESP32 drives it. 4.7k-47k all work. None of the six GPIOs is a strapping pin, so the pull-downs cannot affect boot
+- **No series resistors**, in or out: the DM556TE inputs limit their own current (rated 5-24V direct), so a resistor on PUL+/DIR+ would only starve the opto, and the short ESP32-to-chip wires need none
 
 Every pin of every chip is drawn out in [SN74AHCT125N pin diagrams](#sn74ahct125n-pin-diagrams) below.
 
@@ -115,9 +117,9 @@ Every chip is wired the same way:
 
 | Chip pins | Connect to |
 |-----------|------------|
-| 2 + 5 (1A + 2A, tied together) | that axis's ESP32 STEP pin |
+| 2 + 5 (1A + 2A, tied together) | that axis's ESP32 STEP pin, plus 10k to GND |
 | 3 + 6 (1Y + 2Y, tied together) | that axis's DM556TE PUL+ |
-| 9 + 12 (3A + 4A, tied together) | that axis's ESP32 DIR pin |
+| 9 + 12 (3A + 4A, tied together) | that axis's ESP32 DIR pin, plus 10k to GND |
 | 8 + 11 (3Y + 4Y, tied together) | that axis's DM556TE DIR+ |
 | 1, 4, 10, 13 (/OE) | GND |
 | 14 (VCC) / 7 (GND) | 5V / common GND, 100nF cap across them |
@@ -243,7 +245,9 @@ All three chips, DIP-14, top view, notch at the top. Every pin is labelled with 
 
 Two pins with the same label are tied together on purpose (two buffers share the load).
 "pin X of j4_stepper_neck" is the GPIO number printed on the ESP32 board.
-Each chip: 100nF cap between pin 14 and pin 7. Each DM556TE: PUL- and DIR- to GND.
+Each chip: 100nF cap between pin 14 and pin 7.
+Each chip: 10k from pins 2+5 to GND, 10k from pins 9+12 to GND (pull-downs).
+Each DM556TE: PUL- and DIR- to GND (jumper them, one ground wire back).
 All grounds common.
 ```
 
