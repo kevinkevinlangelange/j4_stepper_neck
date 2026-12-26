@@ -104,7 +104,7 @@ Quad bus buffer, non-inverting, DIP-14. The AHCT family has TTL input thresholds
 
 - **VCC (pin 14)** -> the same 5V feed that powers the neck board (this board breaks out no 5V header pin; its 5V comes in through the USB port, see `johnny_4_docs/POWER.md`); **GND (pin 7)** -> common ground
 - **Every `/OE` pin (1, 4, 10, 13)** -> GND, so all outputs are permanently enabled
-- **100nF decoupling cap** across VCC/GND of each chip, close to the pins
+- **100nF decoupling cap** across VCC/GND of each chip (pin 14 to pin 7). It must be **ceramic**, not electrolytic: an electrolytic's internal resistance and inductance are too high to supply the chip's fast switching current. Any value **100nF-470nF** works (marked `104` to `474`), **X7R** dielectric preferred (holds its value over temperature and voltage; avoid Y5V/Z5U, which can lose most of their capacitance), rated **10V or more**. Mount it as close to pins 14 and 7 as possible, with the shortest leads you can: placement matters more than the exact value. Optional: one 10uF electrolytic or ceramic across 5V/GND where the 5V enters the board (electrolytic stripe to GND)
 - All four buffers on every chip are used, so there are no spare inputs to tie off
 - **10k pull-down on every input pair** (pins 2 + 5 to GND, and pins 9 + 12 to GND), six resistors in all. From power-on until the firmware makes the STEP/DIR GPIOs outputs (boot, reset, flashing) those pins float, and a floating CMOS input can drift or oscillate: the DM556TE counts any edge on PUL+ as a step, so the neck could twitch. The pull-down holds each input low until the ESP32 drives it. 4.7k-47k all work. None of the six GPIOs is a strapping pin, so the pull-downs cannot affect boot
 - **No series resistors**, in or out: the DM556TE inputs limit their own current (rated 5-24V direct), so a resistor on PUL+/DIR+ would only starve the opto, and the short ESP32-to-chip wires need none
@@ -122,7 +122,7 @@ Every chip is wired the same way:
 | 9 + 12 (3A + 4A, tied together) | that axis's ESP32 DIR pin, plus 10k to GND |
 | 8 + 11 (3Y + 4Y, tied together) | that axis's DM556TE DIR+ |
 | 1, 4, 10, 13 (/OE) | GND |
-| 14 (VCC) / 7 (GND) | 5V / common GND, 100nF cap across them |
+| 14 (VCC) / 7 (GND) | 5V / common GND, 100nF-470nF ceramic cap across them |
 
 | Chip | Axis | STEP pin | DIR pin | Drives |
 |------|------|----------|---------|--------|
@@ -245,7 +245,8 @@ All three chips, DIP-14, top view, notch at the top. Every pin is labelled with 
 
 Two pins with the same label are tied together on purpose (two buffers share the load).
 "pin X of j4_stepper_neck" is the GPIO number printed on the ESP32 board.
-Each chip: 100nF cap between pin 14 and pin 7.
+Each chip: 100nF-470nF CERAMIC cap (X7R, 10V+, not electrolytic) between pin 14
+and pin 7, as close to the chip as possible.
 Each chip: 10k from pins 2+5 to GND, 10k from pins 9+12 to GND (pull-downs).
 Each DM556TE: PUL- and DIR- to GND (jumper them, one ground wire back).
 All grounds common.

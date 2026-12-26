@@ -9,6 +9,7 @@
 //      last updated:  2026-07-03 -- CDT
 //      last updated:  2026-10-14 -- CDT
 //      last updated:  2026-10-15 -- CDT
+//      last updated:  2026-12-26 -- CST (comment only: decoupling cap is ceramic 100nF-470nF)
 //            author:  Kevin Lange
 //       description:  Neck stepper driver board for Johnny 4, on a bare
 //                     ESP32-D0WD board (LOLIN32-Lite style). Drives the three neck steppers via
@@ -177,8 +178,9 @@
 //  Quad bus buffer, non-inverting. AHCT inputs have TTL thresholds (VIH = 2.0V),
 //  so 3.3V ESP32 logic drives them directly; outputs swing to VCC = 5V, putting
 //  the DM556TE optos squarely inside their 5-24V spec. Every /OE (active-low
-//  output enable) ties to GND so the buffers are always on. Put a 100nF
-//  decoupling cap across VCC/GND of each chip, close to the pins.
+//  output enable) ties to GND so the buffers are always on. Put a 100nF-470nF
+//  CERAMIC (X7R, not electrolytic) decoupling cap across VCC/GND of each chip,
+//  as close to pins 14 and 7 as possible.
 //
 //  Each opto input draws 7-16mA, more than one AHCT125 buffer is rated for
 //  (8mA), so every signal drives TWO buffers of the same chip in parallel:
