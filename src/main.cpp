@@ -10,6 +10,8 @@
 //      last updated:  2026-10-14 -- CDT
 //      last updated:  2026-10-15 -- CDT
 //      last updated:  2026-12-26 -- CST (comment only: decoupling cap is ceramic 100nF-470nF)
+//      last updated:  2026-12-28 -- CST (comment only: DM556TE input levels and
+//                     AHCT125 output corrected against TI SCLS264R + DM556T manual)
 //            author:  Kevin Lange
 //       description:  Neck stepper driver board for Johnny 4, on a bare
 //                     ESP32-D0WD board (LOLIN32-Lite style). Drives the three neck steppers via
@@ -162,9 +164,10 @@
 //  ------------------------------------------------------------------
 //  DM556TE DRIVER WIRING (per driver -- three identical)
 //  ------------------------------------------------------------------
-//  The DM556TE inputs are optically isolated (rated 5-24V, 7-16mA). The six
+//  The DM556TE inputs are optically isolated (label: 5-24V signal; manual:
+//  7-16mA per input, 4-5V = high). 3.3V is short of that high, so the six
 //  ESP32 STEP/DIR signals pass through three SN74AHCT125N quad buffers (below),
-//  which shift them from 3.3V to a full 5V. The drivers stay wired
+//  which shift them from 3.3V up to about 5V. The drivers stay wired
 //  COMMON-CATHODE / active-high, so polarity stays normal (no firmware
 //  inversion):
 //
@@ -176,10 +179,11 @@
 //  SN74AHCT125N LEVEL SHIFTERS (3 chips, U1 + U2 + U3, one per driver)
 //  ------------------------------------------------------------------
 //  Quad bus buffer, non-inverting. AHCT inputs have TTL thresholds (VIH = 2.0V),
-//  so 3.3V ESP32 logic drives them directly; outputs swing to VCC = 5V, putting
-//  the DM556TE optos squarely inside their 5-24V spec. Every /OE (active-low
-//  output enable) ties to GND so the buffers are always on. Put a 100nF-470nF
-//  CERAMIC (X7R, not electrolytic) decoupling cap across VCC/GND of each chip,
+//  so 3.3V ESP32 logic drives them directly; outputs swing up toward VCC = 5V
+//  (TI guarantees >= 3.8V at 8mA with a 4.5V supply; at 5V and ~5mA per
+//  buffer it sits well above that, inside the driver's 4-5V high). Every /OE (active-low
+//  output enable) ties to GND so the buffers are always on. Put a 100nF (TI's value;
+//  up to 470nF also works) CERAMIC (X7R, not electrolytic) decoupling cap across VCC/GND of each chip,
 //  as close to pins 14 and 7 as possible.
 //
 //  Each opto input draws 7-16mA, more than one AHCT125 buffer is rated for

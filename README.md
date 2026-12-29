@@ -86,7 +86,7 @@ Each axis has **one normally-closed (NC) switch per endpoint** -- six inputs tot
 
 ### Signal inputs (opto-isolated, via the 74AHCT125 buffers)
 
-The DM556TE inputs are optically isolated and rated for 5-24V logic at 7-16mA (10mA typical) per input. The ESP32's 3.3V is at the low edge of that spec, so the six STEP/DIR signals pass through three **SN74AHCT125N** quad buffers, one per driver (next section), which shift them to a full 5V. The drivers stay wired **common-cathode / active-high**, so the pulse/direction polarity stays normal and the firmware is unchanged:
+The DM556TE inputs are optically isolated. The driver's label rates the signal inputs at 5-24V, and each input draws 7-16mA (10mA typical). The manual asks for **4-5V for a high** and 0-0.5V for a low. The ESP32's 3.3V falls short of that 4-5V, so the six STEP/DIR signals pass through three **SN74AHCT125N** quad buffers, one per driver (next section), which shift them up to about 5V. The drivers are wired **common-cathode / active-high** (the manual's Figure 3 connection: the signal drives PUL+/DIR+, PUL-/DIR- go to ground), so the pulse/direction polarity is normal. At each driver, jumper PUL- to DIR- and run one ground wire back, so each driver's signal cable is 3 wires (PUL+, DIR+, GND). Keep these signal wires away from the motor wires, and don't bundle them together (manual, section 3.1 notes):
 
 | DM556TE terminal | Connect to |
 |------------------|------------|
@@ -96,18 +96,20 @@ The DM556TE inputs are optically isolated and rated for 5-24V logic at 7-16mA (1
 | DIR- | ESP32 GND |
 | ENA+ / ENA- | leave unconnected (driver is enabled by default) |
 
+**Timing:** the manual requires a step pulse of at least 2.5µs and at least 5µs between a DIR change and the next step, and accepts up to 200kHz. The firmware steps at most 3200 pulses/sec. FastAccelStepper's ESP32 RMT driver (0.30.15) holds each step high for half the step period, about 156µs at full speed. Reading the library source: before toggling DIR, it waits until the step pulses in flight have finished and inserts a pause of about 200µs. Both margins are many times the minimum.
+
 ## SN74AHCT125N level shifters (U1, U2, U3)
 
-Quad bus buffer, non-inverting, DIP-14. The AHCT family has TTL input thresholds (a high is anything above 2.0V), so the ESP32's 3.3V logic drives the inputs directly, while the outputs swing to VCC = 5V. **One chip per DM556TE**, all three wired identically.
+Quad bus buffer, non-inverting, DIP-14. The AHCT family has TTL input thresholds (a high is anything above 2.0V), so the ESP32's 3.3V logic drives the inputs directly, while the outputs swing up toward VCC = 5V. **One chip per DM556TE**, all three wired identically.
 
-**Why three chips with paired buffers:** each DM556TE opto input draws 7-16mA (10mA typical), and the DIR lines can sit high indefinitely. TI's SN74AHCT125 datasheet recommends at most 8mA per output and allows an absolute maximum of 50mA through the chip's VCC or GND pin. So every signal drives **two buffers of the same chip in parallel** (inputs tied together, outputs tied together): each buffer carries 5-8mA, inside its rating, so the output stays near 5V and the opto gets its full current. With one driver per chip, each chip carries two optos, 32mA worst case, under the 50mA limit. Only parallel buffers inside one chip, never across two chips. (The SN74ACT125N, rated 24mA per output and 200mA per chip, would do the job with two chips and one buffer per signal, but it is hard to buy; the AHCT125 is easy to find.)
+**Why three chips with paired buffers:** each DM556TE opto input draws 7-16mA (10mA typical), and the DIR lines can sit high indefinitely. TI's SN74AHCT125 datasheet recommends at most 8mA per output and allows an absolute maximum of 50mA through the chip's VCC or GND pin. So every signal drives **two buffers of the same chip in parallel** (inputs tied together, outputs tied together): each buffer carries 5-8mA, inside its rating. The datasheet only guarantees the output high stays at or above 3.8V at the full 8mA with a 4.5V supply (a minimum over temperature, not a typical value). With a 5V supply and about 5mA per buffer, it sits well above that, inside the driver's 4-5V high, and the opto gets its normal current. Even the 3.8V worst case is a clean high for inputs the DM556T manual calls TTL compatible. With one driver per chip, each chip carries two optos, 32mA worst case, under the 50mA limit. Only parallel buffers inside one chip, never across two chips. (The SN74ACT125N, rated 24mA per output and 200mA per chip, would do the job with two chips and one buffer per signal, but it is hard to buy; the AHCT125 is easy to find.)
 
 - **VCC (pin 14)** -> the same 5V feed that powers the neck board (this board breaks out no 5V header pin; its 5V comes in through the USB port, see `johnny_4_docs/POWER.md`); **GND (pin 7)** -> common ground
 - **Every `/OE` pin (1, 4, 10, 13)** -> GND, so all outputs are permanently enabled
-- **100nF decoupling cap** across VCC/GND of each chip (pin 14 to pin 7). It must be **ceramic**, not electrolytic: an electrolytic's internal resistance and inductance are too high to supply the chip's fast switching current. Any value **100nF-470nF** works (marked `104` to `474`), **X7R** dielectric preferred (holds its value over temperature and voltage; avoid Y5V/Z5U, which can lose most of their capacitance), rated **10V or more**. Mount it as close to pins 14 and 7 as possible, with the shortest leads you can: placement matters more than the exact value. Optional: one 10uF electrolytic or ceramic across 5V/GND where the 5V enters the board (electrolytic stripe to GND)
+- **100nF decoupling cap** across VCC/GND of each chip (pin 14 to pin 7). It must be **ceramic**, not electrolytic: an electrolytic's internal resistance and inductance are too high to supply the chip's fast switching current. TI recommends **0.1µF (100nF, marked `104`)**; up to 470nF (`474`) also works, **X7R** dielectric preferred (holds its value over temperature and voltage; avoid Y5V/Z5U, which can lose most of their capacitance), rated **10V or more**. Mount it as close to pins 14 and 7 as possible, with the shortest leads you can: placement matters more than the exact value. Optional: one 10uF electrolytic or ceramic across 5V/GND where the 5V enters the board (electrolytic stripe to GND)
 - All four buffers on every chip are used, so there are no spare inputs to tie off
 - **10k pull-down on every input pair** (pins 2 + 5 to GND, and pins 9 + 12 to GND), six resistors in all. From power-on until the firmware makes the STEP/DIR GPIOs outputs (boot, reset, flashing) those pins float, and a floating CMOS input can drift or oscillate: the DM556TE counts any edge on PUL+ as a step, so the neck could twitch. The pull-down holds each input low until the ESP32 drives it. 4.7k-47k all work. None of the six GPIOs is a strapping pin, so the pull-downs cannot affect boot
-- **No series resistors**, in or out: the DM556TE inputs limit their own current (rated 5-24V direct), so a resistor on PUL+/DIR+ would only starve the opto, and the short ESP32-to-chip wires need none
+- **No series resistors**, in or out: the DM556TE label rates the inputs for 5-24V signals with no external resistor, so at 5V a resistor on PUL+/DIR+ would only starve the opto (the older DM556T manual calls for 1k at 12V and 2k at 24V; that does not apply at 5V either way), and the short ESP32-to-chip wires need none
 
 Every pin of every chip is drawn out in [SN74AHCT125N pin diagrams](#sn74ahct125n-pin-diagrams) below.
 
@@ -122,7 +124,7 @@ Every chip is wired the same way:
 | 9 + 12 (3A + 4A, tied together) | that axis's ESP32 DIR pin, plus 10k to GND |
 | 8 + 11 (3Y + 4Y, tied together) | that axis's DM556TE DIR+ |
 | 1, 4, 10, 13 (/OE) | GND |
-| 14 (VCC) / 7 (GND) | 5V / common GND, 100nF-470nF ceramic cap across them |
+| 14 (VCC) / 7 (GND) | 5V / common GND, 100nF ceramic cap across them (up to 470nF OK) |
 
 | Chip | Axis | STEP pin | DIR pin | Drives |
 |------|------|----------|---------|--------|
@@ -146,6 +148,36 @@ Current and microstepping are set on the driver, not in firmware.
 
 - **Current (SW1-SW3) + SW4:** for the 2.1A neck motors use the **2.1A-peak / 1.5A-RMS** row: **SW1=on, SW2=off, SW3=off**, with **SW4=on** (full current). Move up one row if you need more holding torque and the motor stays cool.
 - **Microstepping (SW5-SW8):** set **3200 pulse/rev** -> **SW5=on, SW6=on, SW7=off, SW8=on**. This makes one commanded unit in firmware equal one step pulse, matching the old 16-microstep scale so all the motion numbers carry over unchanged.
+
+## Sources
+
+Every electrical claim above was checked against these documents (page = the number printed on the page; PDF page in brackets where it differs):
+
+**TI SN74AHCT125**, *SNx4AHCT125 Quadruple Bus Buffer Gates With 3-State Outputs*, SCLS264R, revised February 2024: https://www.ti.com/lit/ds/symlink/sn74ahct125.pdf
+
+| Claim | Page | Section |
+|---|---|---|
+| DIP-14 (N package) pin numbers | 3 | 4 Pin Configuration and Functions, Figure 4-1 |
+| /OE low = buffer on, high = output off | 9 | 7.4 Function Table |
+| 25mA per output, 50mA through VCC or GND (absolute max) | 5 | 5.1 Absolute Maximum Ratings |
+| 8mA per output recommended; 3.3V input = high (VIH 2V); VCC 4.5-5.5V | 5 | 5.2 Recommended Operating Conditions |
+| Output high at least 3.8V at 8mA, 4.5V supply | 6 | 5.4 Electrical Characteristics |
+| Inputs must never float; 10k pull-down for a default low | 5, 11, 12 | 5.2 note (1); 8.2.1.2 Input Considerations; 8.4.1 Layout Guidelines |
+| Two buffers of one chip with the same input may be paralleled | 11 | 8.2.1.3 Output Considerations |
+| 0.1µF bypass cap, as close to the power pin as possible | 11, 12 | 8.3 Power Supply Recommendations; Figure 8-3 |
+
+**TI SN74ACT125**, SLVSKF7, November 2025: https://www.ti.com/lit/ds/symlink/sn74act125.pdf. Page 4: 24mA per output recommended, 200mA through VCC or GND.
+
+**STEPPERONLINE DM556T User Manual, Version 1.0** (March 2017). STEPPERONLINE's own download server refuses automated downloads, so this was read from a copy at https://forum.linuxcnc.org/media/kunena/attachments/24532/DM556T.pdf. A separate DM556TE manual could not be retrieved. The DM556T is the same driver family with the same input stage, but treat these figures as DM556T figures:
+
+| Claim | Page | Section |
+|---|---|---|
+| Logic signal current 7 / 10 / 16mA (min / typ / max); 200kHz max; 2.5µs min pulse; 5µs min DIR setup | 2 [PDF 4] | 2.1 Electrical Specifications |
+| Inputs TTL compatible and optically isolated | 2 [PDF 4] | 1.1 Features |
+| 4-5V = high, 0-0.5V = low; step on rising edge; ENA unconnected = enabled; 1k/2k resistor only for 12V/24V logic; keep signal and motor wires apart | 4 [PDF 6] | 3.1 Connector P1 Configurations |
+| Signal on PUL+/DIR+, PUL-/DIR- to ground (common-cathode) | 5 [PDF 7] | 4, Figure 3 |
+
+**DM556TE label** (on the driver itself): "Signal (5V~24V)", "VDC: +24V~+50V", and the SW1-SW8 tables used under DIP switch settings.
 
 ## Pin assignments
 
@@ -245,8 +277,8 @@ All three chips, DIP-14, top view, notch at the top. Every pin is labelled with 
 
 Two pins with the same label are tied together on purpose (two buffers share the load).
 "pin X of j4_stepper_neck" is the GPIO number printed on the ESP32 board.
-Each chip: 100nF-470nF CERAMIC cap (X7R, 10V+, not electrolytic) between pin 14
-and pin 7, as close to the chip as possible.
+Each chip: 100nF CERAMIC cap (TI's value, up to 470nF OK; X7R, 10V+, not
+electrolytic) between pin 14 and pin 7, as close to the chip as possible.
 Each chip: 10k from pins 2+5 to GND, 10k from pins 9+12 to GND (pull-downs).
 Each DM556TE: PUL- and DIR- to GND (jumper them, one ground wire back).
 All grounds common.
